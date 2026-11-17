@@ -1,98 +1,115 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="100px"
+            android:fitsSystemWindows="true"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Умная заправка"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etMileage"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:hint="Пробег, км"
+                android:importantForAutofill="no"
+                android:inputType="number" />
+
+            <EditText
+                android:id="@+id/etVolume"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:hint="Объём топлива, л"
+                android:importantForAutofill="no"
+                android:inputType="numberDecimal" />
+
+            <EditText
+                android:id="@+id/etCost"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="none"
+                android:hint="Стоимость, руб."
+                android:importantForAutofill="no"
+                android:inputType="numberDecimal" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Тип топлива:" />
+
+            <RadioGroup
+                android:id="@+id/rgFuel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbAi92"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="АИ-92" />
+
+                <RadioButton
+                    android:id="@+id/rbAi95"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="АИ-95" />
+
+                <RadioButton
+                    android:id="@+id/rbDt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ДТ" />
+            </RadioGroup>
+
+            <Button
+                android:id="@+id/btnAdd"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Добавить заправку" />
+
+            <TextView
+                android:id="@+id/tvSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="Итого: 0.00 руб.\nСредний расход: — л/100 км" />
+
+            <TextView
+                android:id="@+id/tvHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="История заправок:" />
+        </LinearLayout>
+    </ScrollView>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottom_navigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Умная заправка"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etMileage"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Пробег, км"
-            android:inputType="number"
-            android:autofillHints="none"
-            android:importantForAutofill="no" />
-
-        <EditText
-            android:id="@+id/etVolume"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Объём топлива, л"
-            android:inputType="numberDecimal"
-            android:autofillHints="none"
-            android:importantForAutofill="no" />
-
-        <EditText
-            android:id="@+id/etCost"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="Стоимость, руб."
-            android:inputType="numberDecimal"
-            android:autofillHints="none"
-            android:importantForAutofill="no" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Тип топлива:" />
-
-        <RadioGroup
-            android:id="@+id/rgFuel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/rbAi92"
-                android:layout_width="114dp"
-                android:layout_height="wrap_content"
-                android:text="АИ-92" />
-
-            <RadioButton
-                android:id="@+id/rbAi95"
-                android:layout_width="110dp"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:text="АИ-95" />
-
-            <RadioButton
-                android:id="@+id/rbDt"
-                android:layout_width="85dp"
-                android:layout_height="wrap_content"
-                android:text="ДТ" />
-        </RadioGroup>
-
-        <Button
-            android:id="@+id/btnAdd"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Добавить заправку" />
-
-        <TextView
-            android:id="@+id/tvSummary"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Итого: 0.00 руб.\nСредний расход: — л/100 км" />
-
-        <TextView
-            android:id="@+id/tvHistory"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="История заправок:" />
-    </LinearLayout>
-</ScrollView>
+        app:menu="@menu/bottom_nav_menu" />
+</LinearLayout>
