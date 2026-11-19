@@ -48,14 +48,8 @@ class MainActivity : AppCompatActivity() {
             val newLimit = result.data?.getDoubleExtra("BUDGET_LIMIT", 10000.0) ?: 10000.0
             budgetLimit = newLimit
             updateUI()
-            checkBudget()
             Toast.makeText(this, "Лимит обновлен: $newLimit руб.", Toast.LENGTH_SHORT).show()
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        bottomNav.selectedItemId = R.id.nav_refuel
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -72,7 +66,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_refuel -> true
                 R.id.nav_settings -> {
                     val intent = Intent(this, SettingsActivity::class.java)
-                    intent.putExtra("TOTAL_COST", records.sumOf { it.cost })
+                    intent.putExtra("TOTAL_COST", calculateTotalCost(records))
                     intent.putExtra("AVG_CONSUMPTION", calculateConsumption() ?: -1.0)
                     intent.putExtra("BUDGET_LIMIT", budgetLimit)
                     settingsLauncher.launch(intent)
@@ -83,6 +77,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnAdd.setOnClickListener { addRecord() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bottomNav.selectedItemId = R.id.nav_refuel
     }
 
     private fun initViews() {
@@ -105,19 +104,20 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Заполните все поля", Toast.LENGTH_SHORT).show()
             return
         }
-        val mileage = mStr.toIntOrNull() ?: 0
-        val volume = vStr.toDoubleOrNull() ?: 0.0
-        val cost = cStr.toDoubleOrNull() ?: 0.0
 
-        if (mileage <= 0) {
-            Toast.makeText(this, "Пробег должен быть > 0", Toast.LENGTH_SHORT).show()
+        val mileage = mStr.toIntOrNull()
+        val volume = vStr.toDoubleOrNull()
+        val cost = cStr.toDoubleOrNull()
+
+        if (mileage == null || mileage <= 0) {
+            Toast.makeText(this, "Пробег должен быть больше 0", Toast.LENGTH_SHORT).show()
             return
         }
-        if (volume <= 0 || volume > 200) {
+        if (volume == null || volume <= 0 || volume > 200) {
             Toast.makeText(this, "Объём: 0 < V <= 200 л", Toast.LENGTH_SHORT).show()
             return
         }
-        if (cost < 0) {
+        if (cost == null || cost < 0) {
             Toast.makeText(this, "Стоимость не может быть отрицательной", Toast.LENGTH_SHORT).show()
             return
         }
@@ -128,24 +128,29 @@ class MainActivity : AppCompatActivity() {
             R.id.rbDt -> "ДТ"
             else -> "—"
         }
+
         val date = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date())
         records.add(FuelRecord(date, fuelType, volume, cost, mileage))
 
         saveRecords()
         updateUI()
-        etMileage.text.clear()
-        etVolume.text.clear()
-        etCost.text.clear()
+        clearInputs()
     }
 
     private fun updateUI() {
-        val totalCost = records.sumOf { it.cost }
+        val totalCost = calculateTotalCost(records)
         val consumption = calculateConsumption()
 
         if (consumption != null) {
-            tvSummary.text = String.format("Итого: %.2f руб. (Лимит: %.2f)\nСредний расход: %.2f л/100 км", totalCost, budgetLimit, consumption)
+            tvSummary.text = String.format(
+                "Итого: %.2f руб. (Лимит: %.2f)\nСредний расход: %.2f л/100 км",
+                totalCost, budgetLimit, consumption
+            )
         } else {
-            tvSummary.text = String.format("Итого: %.2f руб. (Лимит: %.2f)\nСредний расход: недостаточно данных", totalCost, budgetLimit)
+            tvSummary.text = String.format(
+                "Итого: %.2f руб. (Лимит: %.2f)\nСредний расход: недостаточно данных",
+                totalCost, budgetLimit
+            )
         }
 
         val sb = StringBuilder("История заправок:\n")
@@ -153,7 +158,12 @@ class MainActivity : AppCompatActivity() {
             sb.append("(пока пусто)")
         } else {
             records.asReversed().forEach {
-                sb.append(String.format("%s | %s | %.1f л | %.0f руб. | пробег %d км\n", it.date, it.fuelType, it.volume, it.cost, it.mileage))
+                sb.append(
+                    String.format(
+                        "%s | %s | %.1f л | %.0f руб. | пробег %d км\n",
+                        it.date, it.fuelType, it.volume, it.cost, it.mileage
+                    )
+                )
             }
         }
         tvHistory.text = sb.toString()
@@ -161,7 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkBudget() {
-        if (records.sumOf { it.cost } > budgetLimit) {
+        if (calculateTotalCost(records) > budgetLimit) {
             tvSummary.setTextColor(Color.RED)
         } else {
             tvSummary.setTextColor(Color.BLACK)
@@ -169,9 +179,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun calculateConsumption(): Double? {
-        if (records.size < 2) return null
-        val delta = records.last().mileage - records.first().mileage
-        return if (delta > 0) records.sumOf { it.volume } / delta * 100 else null
+        return calculateAverageConsumption(records)
     }
 
     private fun saveRecords() {
@@ -209,4 +217,20 @@ class MainActivity : AppCompatActivity() {
             records.clear()
         }
     }
+
+    private fun clearInputs() {
+        etMileage.text.clear()
+        etVolume.text.clear()
+        etCost.text.clear()
+    }
+}
+
+fun calculateTotalCost(records: List<FuelRecord>): Double {
+    return records.sumOf { it.cost }
+}
+
+fun calculateAverageConsumption(records: List<FuelRecord>): Double? {
+    if (records.size < 2) return null
+    val delta = records.last().mileage - records.first().mileage
+    return if (delta > 0) records.sumOf { it.volume } / delta * 100 else null
 }

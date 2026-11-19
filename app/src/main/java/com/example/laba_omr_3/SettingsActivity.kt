@@ -27,7 +27,6 @@ class SettingsActivity : AppCompatActivity() {
         btnSaveLimit = findViewById(R.id.btnSaveLimit)
         bottomNav = findViewById(R.id.bottom_navigation)
 
-        // T3: Получение данных от первого окна
         val totalCost = intent.getDoubleExtra("TOTAL_COST", 0.0)
         val avgConsumption = intent.getDoubleExtra("AVG_CONSUMPTION", -1.0)
         val currentLimit = intent.getDoubleExtra("BUDGET_LIMIT", 10000.0)
