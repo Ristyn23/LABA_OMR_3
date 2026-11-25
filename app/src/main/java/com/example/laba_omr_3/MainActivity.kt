@@ -40,16 +40,31 @@ class MainActivity : AppCompatActivity() {
     private val records = mutableListOf<FuelRecord>()
     private val prefs by lazy { getSharedPreferences("fuel_prefs", MODE_PRIVATE) }
     private var budgetLimit: Double = 10000.0
-
     private val settingsLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val newLimit = result.data?.getDoubleExtra("BUDGET_LIMIT", 10000.0) ?: 10000.0
             budgetLimit = newLimit
+            saveBudgetLimit()
             updateUI()
-            Toast.makeText(this, "Лимит обновлен: $newLimit руб.", Toast.LENGTH_SHORT).show()
+
+            Toast.makeText(
+                this,
+                "Лимит обновлен: $newLimit руб.",
+                Toast.LENGTH_SHORT
+            ).show()
         }
+    }
+
+    private fun loadBudgetLimit() {
+        budgetLimit = prefs.getFloat("budget_limit", 10000.0f).toDouble()
+    }
+
+    private fun saveBudgetLimit() {
+        prefs.edit()
+            .putFloat("budget_limit", budgetLimit.toFloat())
+            .apply()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +73,7 @@ class MainActivity : AppCompatActivity() {
 
         initViews()
         loadRecords()
+        loadBudgetLimit()
         updateUI()
 
         bottomNav.selectedItemId = R.id.nav_refuel
