@@ -1,5 +1,6 @@
 package com.example.laba_omr_3
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -16,6 +17,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var btnSaveLimit: Button
     private lateinit var bottomNav: BottomNavigationView
 
+    @SuppressLint("DefaultLocale")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -43,7 +45,7 @@ class SettingsActivity : AppCompatActivity() {
             when (item.itemId) {
                 R.id.nav_settings -> true
                 R.id.nav_refuel -> {
-                    finish() // Возврат на первый экран
+                    finish()
                     true
                 }
                 else -> false
@@ -54,7 +56,7 @@ class SettingsActivity : AppCompatActivity() {
             val limitStr = etBudgetLimit.text.toString().trim()
             val limit = limitStr.toDoubleOrNull()
             if (limit != null && limit > 0) {
-                // T3: Передача данных обратно в первое окно
+
                 val resultIntent = Intent()
                 resultIntent.putExtra("BUDGET_LIMIT", limit)
                 setResult(Activity.RESULT_OK, resultIntent)
