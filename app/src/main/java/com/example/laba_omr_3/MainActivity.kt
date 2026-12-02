@@ -1,22 +1,67 @@
 
 package com.example.laba_omr_3
 
+import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.View
+import android.view.Gravity
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import java.util.Locale
+import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rgFuelType: RadioGroup
     private lateinit var stationsContainer: LinearLayout
+    private lateinit var tvResult: TextView
+    private lateinit var bottomNavigation: BottomNavigationView
 
     private val stations = FuelStationRepository.getStations()
+
+    private var selectedStation: FuelStation? = null
+    private var selectedFuelType = FuelType.AI92
+
+    private val refuelingResults = mutableListOf<String>()
+
+    private val fuelDetailsLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+
+            if (result.resultCode == Activity.RESULT_OK) {
+                val data = result.data
+
+                val volume = data?.getDoubleExtra("returned_volume", 0.0) ?: 0.0
+                val cost = data?.getDoubleExtra("returned_cost", 0.0) ?: 0.0
+                val stationName = data?.getStringExtra("returned_station") ?: ""
+                val fuelType = data?.getStringExtra("returned_fuel_type") ?: ""
+
+                if (volume > 0 && cost > 0) {
+                    val resultText = "$stationName — $fuelType — %.2f л — %.2f ₽".format(
+                        volume,
+                        cost
+                    )
+
+                    refuelingResults.add(resultText)
+                    showRefuelingResults()
+
+                    Toast.makeText(
+                        this,
+                        "Результат добавлен",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+
+            selectedStation = null
+            showStations()
+            bottomNavigation.selectedItemId = R.id.nav_stations
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,76 +69,186 @@ class MainActivity : AppCompatActivity() {
 
         rgFuelType = findViewById(R.id.rgFuelType)
         stationsContainer = findViewById(R.id.stationsContainer)
+        tvResult = findViewById(R.id.tvResult)
+        bottomNavigation = findViewById(R.id.bottomNavigation)
 
-        showStations(FuelType.AI92)
+        setupFuelSelection()
+        setupBottomNavigation()
+        showStations()
+        showRefuelingResults()
+    }
 
+    private fun setupFuelSelection() {
         rgFuelType.setOnCheckedChangeListener { _, checkedId ->
-            val fuelType = when (checkedId) {
+
+            selectedFuelType = when (checkedId) {
                 R.id.rbAI92 -> FuelType.AI92
                 R.id.rbAI95 -> FuelType.AI95
                 R.id.rbDiesel -> FuelType.DIESEL
                 else -> FuelType.AI92
             }
 
-            showStations(fuelType)
+            selectedStation = null
+            showStations()
         }
     }
 
-    private fun showStations(fuelType: FuelType) {
+    private fun setupBottomNavigation() {
+        bottomNavigation.selectedItemId = R.id.nav_stations
+
+        bottomNavigation.setOnItemSelectedListener { item ->
+
+            when (item.itemId) {
+
+                R.id.nav_stations -> {
+                    selectedStation = null
+                    showStations()
+                    true
+                }
+
+                R.id.nav_history -> {
+                    if (selectedStation != null) {
+                        openFuelDetails(selectedStation!!)
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "Сначала выберите АЗС",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    false
+                }
+
+                else -> false
+            }
+        }
+    }
+
+    private fun showStations() {
         stationsContainer.removeAllViews()
 
-        stations.forEach { station ->
-            stationsContainer.addView(createStationCard(station, fuelType))
+        for (station in stations) {
+            stationsContainer.addView(createStationCard(station))
         }
     }
 
-    private fun createStationCard(
-        station: FuelStation,
-        fuelType: FuelType
-    ): View {
+    private fun createStationCard(station: FuelStation): LinearLayout {
+
+        val isSelected = selectedStation == station
+
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(14))
-            setBackgroundColor(Color.rgb(245, 245, 245))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(
+                    if (isSelected) Color.rgb(237, 230, 255)
+                    else Color.WHITE
+                )
+                setStroke(
+                    dp(2),
+                    if (isSelected) Color.rgb(126, 87, 194)
+                    else Color.rgb(225, 225, 225)
+                )
+            }
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(12)
+            }
         }
 
-        val name = TextView(this).apply {
+        val nameText = TextView(this).apply {
             text = station.name
-            textSize = 18f
-            setTextColor(Color.BLACK)
-            typeface = Typeface.DEFAULT_BOLD
-        }
-
-        val distance = TextView(this).apply {
-            text = station.distance
-            textSize = 14f
-            setTextColor(Color.DKGRAY)
-        }
-
-        val price = TextView(this).apply {
-            text = formatPrice(station.priceFor(fuelType))
             textSize = 20f
-            setTextColor(Color.rgb(35, 120, 65))
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.BLACK)
         }
 
-        card.addView(name)
-        card.addView(distance)
-        card.addView(price)
+        val distanceText = TextView(this).apply {
+            text = "Расстояние: ${station.distance}"
+            textSize = 15f
+            setTextColor(Color.DKGRAY)
+            setPadding(0, dp(6), 0, dp(8))
+        }
 
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(0, 0, 0, dp(12))
+        val priceText = TextView(this).apply {
+            text = "Цена: %.2f Руб./л".format(
+                station.priceFor(selectedFuelType)
+            )
+            textSize = 17f
+            setTextColor(Color.rgb(90, 60, 140))
+        }
 
-        card.layoutParams = params
+        val selectButton = Button(this).apply {
+            text = if (isSelected) "Выбрана" else "Выбрать"
+            setTextColor(Color.WHITE)
+
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(Color.rgb(126, 87, 194))
+            }
+
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(50)
+            ).apply {
+                topMargin = dp(12)
+            }
+
+            setOnClickListener {
+
+                if (selectedStation == station) {
+                    selectedStation = null
+                    showStations()
+                } else {
+                    selectedStation = station
+                    showStations()
+                    openFuelDetails(station)
+                }
+            }
+        }
+
+        card.addView(nameText)
+        card.addView(distanceText)
+        card.addView(priceText)
+        card.addView(selectButton)
 
         return card
     }
 
-    private fun formatPrice(price: Double): String {
-        return String.format(Locale("ru", "RU"), "%.2f руб./л", price)
+    private fun openFuelDetails(station: FuelStation) {
+
+        val intent = Intent(this, FuelDetailsActivity::class.java).apply {
+            putExtra("station_name", station.name)
+            putExtra("station_distance", station.distance)
+            putExtra("fuel_type", selectedFuelType.name)
+            putExtra("fuel_price", station.priceFor(selectedFuelType))
+        }
+
+        // Выбор сбрасывается при переходе к экрану заправки
+        selectedStation = null
+
+        fuelDetailsLauncher.launch(intent)
+    }
+
+    private fun showRefuelingResults() {
+
+        if (refuelingResults.isEmpty()) {
+            tvResult.text = "Результаты заправок пока отсутствуют"
+            return
+        }
+
+        val resultText = StringBuilder()
+        resultText.append("История заправок\n\n")
+
+        refuelingResults.forEachIndexed { index, result ->
+            resultText.append("${index + 1}. $result\n\n")
+        }
+
+        tvResult.text = resultText.toString()
     }
 
     private fun dp(value: Int): Int {
@@ -123,6 +278,7 @@ data class FuelStation(
     }
 }
 
+
 object FuelStationRepository {
 
     fun getStations(): List<FuelStation> {
@@ -140,3 +296,4 @@ object FuelStationRepository {
         )
     }
 }
+
