@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioGroup
@@ -106,7 +105,7 @@ class MainActivity : AppCompatActivity() {
                     true
                 }
 
-                R.id.nav_history -> {
+                R.id.nav_selectedstation -> {
                     if (selectedStation != null) {
                         openFuelDetails(selectedStation!!)
                     } else {
@@ -206,7 +205,7 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     selectedStation = station
                     showStations()
-                    openFuelDetails(station)
+//                    openFuelDetails(station)
                 }
             }
         }
@@ -228,7 +227,6 @@ class MainActivity : AppCompatActivity() {
             putExtra("fuel_price", station.priceFor(selectedFuelType))
         }
 
-        // Выбор сбрасывается при переходе к экрану заправки
         selectedStation = null
 
         fuelDetailsLauncher.launch(intent)

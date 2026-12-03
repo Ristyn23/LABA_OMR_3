@@ -79,7 +79,7 @@ class FuelDetailsActivity : AppCompatActivity() {
     }
 
     private fun setupBottomNavigation() {
-        bottomNavigation.selectedItemId = R.id.nav_history
+        bottomNavigation.selectedItemId = R.id.nav_selectedstation
 
         bottomNavigation.setOnItemSelectedListener { item ->
             when (item.itemId) {
@@ -89,7 +89,7 @@ class FuelDetailsActivity : AppCompatActivity() {
                     true
                 }
 
-                R.id.nav_history -> {
+                R.id.nav_selectedstation -> {
                     true
                 }
 
