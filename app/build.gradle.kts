@@ -43,4 +43,5 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     implementation("com.google.android.material:material:1.11.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("net.sourceforge.jexcelapi:jxl:2.6.12")
 }

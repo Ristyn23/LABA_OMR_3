@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.laba_omr_3.R
 import com.example.laba_omr_3.data.repository.RefuelingRepository
 import com.example.laba_omr_3.ui.stations.MainActivity
+import com.example.laba_omr_3.ui.storage.StorageActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class HistoryActivity : AppCompatActivity() {
@@ -121,6 +122,13 @@ class HistoryActivity : AppCompatActivity() {
                 }
 
                 R.id.nav_history -> true
+
+                R.id.nav_storage -> {
+                    startActivity(
+                        Intent(this, StorageActivity::class.java)
+                    )
+                    true
+                }
 
                 else -> false
             }

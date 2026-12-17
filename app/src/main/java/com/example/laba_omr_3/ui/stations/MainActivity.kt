@@ -19,6 +19,7 @@ import com.example.laba_omr_3.data.repository.FuelStationRepository
 import com.example.laba_omr_3.data.repository.RefuelingRepository
 import com.example.laba_omr_3.ui.history.HistoryActivity
 import com.example.laba_omr_3.ui.refueling.FuelDetailsActivity
+import com.example.laba_omr_3.ui.storage.StorageActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class MainActivity : AppCompatActivity() {
@@ -131,6 +132,13 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_history -> {
                     startActivity(
                         Intent(this, HistoryActivity::class.java)
+                    )
+                    true
+                }
+
+                R.id.nav_storage -> {
+                    startActivity(
+                        Intent(this, StorageActivity::class.java)
                     )
                     true
                 }

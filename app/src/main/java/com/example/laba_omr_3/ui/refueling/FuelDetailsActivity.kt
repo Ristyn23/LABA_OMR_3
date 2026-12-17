@@ -1,3 +1,4 @@
+
 package com.example.laba_omr_3.ui.refueling
 
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.widget.Toast
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.appcompat.app.AppCompatActivity
 import com.example.laba_omr_3.ui.history.HistoryActivity
+import com.example.laba_omr_3.ui.storage.StorageActivity
 import com.example.laba_omr_3.R
 import com.example.laba_omr_3.data.model.FuelType
 
@@ -98,6 +100,13 @@ class FuelDetailsActivity : AppCompatActivity() {
                 R.id.nav_history -> {
                     startActivity(
                         Intent(this, HistoryActivity::class.java)
+                    )
+                    true
+                }
+
+                R.id.nav_storage -> {
+                    startActivity(
+                        Intent(this, StorageActivity::class.java)
                     )
                     true
                 }
