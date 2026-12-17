@@ -1,6 +1,8 @@
 
 package com.example.laba_omr_3
 
+import com.example.laba_omr_3.data.model.FuelType
+import com.example.laba_omr_3.data.repository.FuelStationRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
