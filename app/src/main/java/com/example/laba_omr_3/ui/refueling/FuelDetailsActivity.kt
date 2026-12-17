@@ -1,7 +1,6 @@
+package com.example.laba_omr_3.ui.refueling
 
-package com.example.laba_omr_3
-
-import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
@@ -9,6 +8,9 @@ import android.widget.TextView
 import android.widget.Toast
 import com.google.android.material.bottomnavigation.BottomNavigationView
 import androidx.appcompat.app.AppCompatActivity
+import com.example.laba_omr_3.ui.history.HistoryActivity
+import com.example.laba_omr_3.R
+import com.example.laba_omr_3.data.model.FuelType
 
 class FuelDetailsActivity : AppCompatActivity() {
 
@@ -93,6 +95,13 @@ class FuelDetailsActivity : AppCompatActivity() {
                     true
                 }
 
+                R.id.nav_history -> {
+                    startActivity(
+                        Intent(this, HistoryActivity::class.java)
+                    )
+                    true
+                }
+
                 else -> false
             }
         }
@@ -143,13 +152,16 @@ class FuelDetailsActivity : AppCompatActivity() {
         resultIntent.putExtra("returned_volume", calculatedVolume)
         resultIntent.putExtra("returned_cost", calculatedCost)
         resultIntent.putExtra("returned_station", stationName)
-        resultIntent.putExtra("returned_fuel_type", when (fuelType) {
-            FuelType.AI92 -> "АИ-92"
-            FuelType.AI95 -> "АИ-95"
-            FuelType.DIESEL -> "Дизель"
-        })
+        resultIntent.putExtra(
+            "returned_fuel_type",
+            when (fuelType) {
+                FuelType.AI92 -> "АИ-92"
+                FuelType.AI95 -> "АИ-95"
+                FuelType.DIESEL -> "Дизель"
+            }
+        )
 
-        setResult(Activity.RESULT_OK, resultIntent)
+        setResult(RESULT_OK, resultIntent)
         finish()
     }
 }
