@@ -1,11 +1,9 @@
 
 package com.example.laba_omr_3.ui.storage
 
-import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -15,13 +13,17 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.laba_omr_3.R
 import com.example.laba_omr_3.data.model.FuelType
 import com.example.laba_omr_3.data.model.RefuelingRecord
-import com.example.laba_omr_3.data.repository.FuelStationRepository
+import com.example.laba_omr_3.data.repository.RoomRefuelingRepository
 import com.example.laba_omr_3.data.storage.xls.XlsStorageManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class XlsRecordsActivity : AppCompatActivity() {
 
@@ -29,10 +31,13 @@ class XlsRecordsActivity : AppCompatActivity() {
     private lateinit var adapter: XlsRecordsAdapter
     private lateinit var rvXlsRecords: RecyclerView
     private lateinit var tvXlsEmpty: TextView
+    private lateinit var repository: RoomRefuelingRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_xls_records)
+
+        repository = RoomRefuelingRepository(applicationContext)
 
         val uriString = intent.getStringExtra(EXTRA_XLS_URI)
 
@@ -132,6 +137,32 @@ class XlsRecordsActivity : AppCompatActivity() {
     }
 
     private fun showEditDialog(record: RefuelingRecord) {
+        lifecycleScope.launch {
+            try {
+                val stations = withContext(Dispatchers.IO) {
+                    repository.getStations()
+                }
+
+                val station = stations.firstOrNull {
+                    it.name == record.stationName
+                }
+
+                showEditDialogContent(record, station)
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@XlsRecordsActivity,
+                    "Ошибка получения данных АЗС: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun showEditDialogContent(
+        record: RefuelingRecord,
+        station: com.example.laba_omr_3.data.model.FuelStation?
+    ) {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(
@@ -177,8 +208,9 @@ class XlsRecordsActivity : AppCompatActivity() {
 
         val litersInput = EditText(this).apply {
             hint = "Количество литров"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            inputType =
+                android.text.InputType.TYPE_CLASS_NUMBER or
+                        android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(record.liters.toString())
         }
 
@@ -186,9 +218,6 @@ class XlsRecordsActivity : AppCompatActivity() {
             textSize = 15f
             setPadding(0, dp(12), 0, dp(12))
         }
-
-        val station = FuelStationRepository.getStations()
-            .firstOrNull { it.name == record.stationName }
 
         fun selectedFuelType(): FuelType {
             return when (fuelSpinner.selectedItemPosition) {
@@ -205,15 +234,14 @@ class XlsRecordsActivity : AppCompatActivity() {
 
         fun updatePriceText() {
             priceText.text =
-                "Цена за литр из справочника АЗС: %.2f ₽"
-                    .format(selectedPrice())
+                "Цена за литр: %.2f ₽".format(selectedPrice())
         }
 
         fuelSpinner.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
+            object : android.widget.AdapterView.OnItemSelectedListener {
 
                 override fun onItemSelected(
-                    parent: AdapterView<*>?,
+                    parent: android.widget.AdapterView<*>?,
                     view: View?,
                     position: Int,
                     id: Long
@@ -221,7 +249,9 @@ class XlsRecordsActivity : AppCompatActivity() {
                     updatePriceText()
                 }
 
-                override fun onNothingSelected(parent: AdapterView<*>?) {
+                override fun onNothingSelected(
+                    parent: android.widget.AdapterView<*>?
+                ) {
                     updatePriceText()
                 }
             }
@@ -248,7 +278,10 @@ class XlsRecordsActivity : AppCompatActivity() {
                         .replace(',', '.')
                         .toDoubleOrNull()
 
-                    if (liters == null || liters <= 0) {
+                    if (liters == null ||
+                        !liters.isFinite() ||
+                        liters <= 0
+                    ) {
                         Toast.makeText(
                             this,
                             "Введите корректное количество литров",
@@ -259,6 +292,15 @@ class XlsRecordsActivity : AppCompatActivity() {
 
                     val fuelType = selectedFuelType()
                     val price = selectedPrice()
+
+                    if (!price.isFinite() || price <= 0) {
+                        Toast.makeText(
+                            this,
+                            "Некорректная цена топлива",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        return@setOnClickListener
+                    }
 
                     val updatedRecord = record.copy(
                         fuelType = fuelType,

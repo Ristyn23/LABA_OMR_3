@@ -14,10 +14,14 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.example.laba_omr_3.R
+import com.example.laba_omr_3.data.model.FuelStation
 import com.example.laba_omr_3.data.model.FuelType
-import com.example.laba_omr_3.data.repository.FuelStationRepository
-import com.example.laba_omr_3.data.repository.RefuelingRepository
+import com.example.laba_omr_3.data.repository.RoomRefuelingRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class RefuelingFormActivity : AppCompatActivity() {
 
@@ -30,7 +34,9 @@ class RefuelingFormActivity : AppCompatActivity() {
     private lateinit var btnSave: Button
     private lateinit var btnCancel: Button
 
-    private val stations = FuelStationRepository.getStations()
+    private lateinit var repository: RoomRefuelingRepository
+
+    private var stations = emptyList<FuelStation>()
 
     private var selectedFuelType = FuelType.AI92
     private var selectedPrice = 0.0
@@ -49,15 +55,14 @@ class RefuelingFormActivity : AppCompatActivity() {
         btnSave = findViewById(R.id.btnSave)
         btnCancel = findViewById(R.id.btnCancel)
 
+        repository = RoomRefuelingRepository(applicationContext)
+
         editingRecordId = intent.getLongExtra(
             EXTRA_RECORD_ID,
             -1L
         ).takeIf { it >= 0L }
 
-        setupSpinners()
         setupFormMode()
-        setupListeners()
-        updatePrice()
 
         btnSave.setOnClickListener {
             saveRefueling()
@@ -65,6 +70,41 @@ class RefuelingFormActivity : AppCompatActivity() {
 
         btnCancel.setOnClickListener {
             finish()
+        }
+
+        loadStations()
+    }
+
+    private fun loadStations() {
+        lifecycleScope.launch {
+            try {
+                stations = withContext(Dispatchers.IO) {
+                    repository.getStations()
+                }
+
+                if (stations.isEmpty()) {
+                    Toast.makeText(
+                        this@RefuelingFormActivity,
+                        "Список АЗС пуст",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    btnSave.isEnabled = false
+                    return@launch
+                }
+
+                setupSpinners()
+                setupListeners()
+                updatePrice()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@RefuelingFormActivity,
+                    "Ошибка загрузки АЗС: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                btnSave.isEnabled = false
+            }
         }
     }
 
@@ -82,6 +122,7 @@ class RefuelingFormActivity : AppCompatActivity() {
         spStation.adapter = stationAdapter
 
         val stationName = intent.getStringExtra(EXTRA_STATION_NAME)
+
         val stationPosition = stations.indexOfFirst {
             it.name == stationName
         }
@@ -92,7 +133,9 @@ class RefuelingFormActivity : AppCompatActivity() {
 
         selectedFuelType = intent.getStringExtra(EXTRA_FUEL_TYPE)
             ?.let {
-                runCatching { FuelType.valueOf(it) }.getOrNull()
+                runCatching {
+                    FuelType.valueOf(it)
+                }.getOrNull()
             } ?: FuelType.AI92
 
         rgFuelType.check(
@@ -134,7 +177,6 @@ class RefuelingFormActivity : AppCompatActivity() {
                     id: Long
                 ) {
                     updatePrice()
-                    updateTotalCost()
                 }
 
                 override fun onNothingSelected(
@@ -153,7 +195,6 @@ class RefuelingFormActivity : AppCompatActivity() {
             }
 
             updatePrice()
-            updateTotalCost()
         }
 
         etLiters.addTextChangedListener(object : TextWatcher {
@@ -181,13 +222,13 @@ class RefuelingFormActivity : AppCompatActivity() {
     }
 
     private fun updatePrice() {
-        val stationPosition = spStation.selectedItemPosition
+        val position = spStation.selectedItemPosition
 
-        if (stationPosition !in stations.indices) {
+        if (position !in stations.indices) {
             return
         }
 
-        val station = stations[stationPosition]
+        val station = stations[position]
 
         selectedPrice = station.priceFor(selectedFuelType)
 
@@ -222,6 +263,15 @@ class RefuelingFormActivity : AppCompatActivity() {
             return
         }
 
+        if (selectedPrice <= 0 || !selectedPrice.isFinite()) {
+            Toast.makeText(
+                this,
+                "Некорректная цена топлива",
+                Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+
         val stationPosition = spStation.selectedItemPosition
 
         if (stationPosition !in stations.indices) {
@@ -236,46 +286,65 @@ class RefuelingFormActivity : AppCompatActivity() {
         val station = stations[stationPosition]
         val recordId = editingRecordId
 
-        if (recordId == null) {
-            RefuelingRepository.add(
-                stationName = station.name,
-                fuelType = selectedFuelType,
-                liters = liters,
-                pricePerLiter = selectedPrice
-            )
+        btnSave.isEnabled = false
 
-            Toast.makeText(
-                this,
-                "Заправка добавлена",
-                Toast.LENGTH_SHORT
-            ).show()
-        } else {
-            val updated = RefuelingRepository.update(
-                id = recordId,
-                stationName = station.name,
-                fuelType = selectedFuelType,
-                liters = liters,
-                pricePerLiter = selectedPrice
-            )
+        lifecycleScope.launch {
+            try {
+                val success = withContext(Dispatchers.IO) {
 
-            if (!updated) {
+                    if (recordId == null) {
+                        repository.add(
+                            stationName = station.name,
+                            fuelType = selectedFuelType,
+                            liters = liters,
+                            pricePerLiter = selectedPrice
+                        )
+                        true
+                    } else {
+                        repository.update(
+                            id = recordId,
+                            stationName = station.name,
+                            fuelType = selectedFuelType,
+                            liters = liters,
+                            pricePerLiter = selectedPrice
+                        )
+                    }
+                }
+
+                if (!success) {
+                    Toast.makeText(
+                        this@RefuelingFormActivity,
+                        "Не удалось сохранить запись",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    btnSave.isEnabled = true
+                    return@launch
+                }
+
                 Toast.makeText(
-                    this,
-                    "Не удалось найти запись для изменения",
+                    this@RefuelingFormActivity,
+                    if (recordId == null) {
+                        "Заправка добавлена"
+                    } else {
+                        "Изменения сохранены"
+                    },
                     Toast.LENGTH_SHORT
                 ).show()
-                return
+
+                setResult(RESULT_OK)
+                finish()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@RefuelingFormActivity,
+                    "Ошибка сохранения: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+
+                btnSave.isEnabled = true
             }
-
-            Toast.makeText(
-                this,
-                "Изменения сохранены",
-                Toast.LENGTH_SHORT
-            ).show()
         }
-
-        setResult(RESULT_OK)
-        finish()
     }
 
     companion object {

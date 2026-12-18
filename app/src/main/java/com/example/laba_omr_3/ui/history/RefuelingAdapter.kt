@@ -7,17 +7,15 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.RecyclerView
 import com.example.laba_omr_3.R
 import com.example.laba_omr_3.data.model.FuelType
 import com.example.laba_omr_3.data.model.RefuelingRecord
-import com.example.laba_omr_3.data.repository.RefuelingRepository
 
 class RefuelingAdapter(
     private val records: MutableList<RefuelingRecord>,
-    private val onRecordsChanged: () -> Unit
+    private val onDelete: (RefuelingRecord) -> Unit
 ) : RecyclerView.Adapter<RefuelingAdapter.RefuelingViewHolder>() {
 
     class RefuelingViewHolder(itemView: View) :
@@ -123,33 +121,7 @@ class RefuelingAdapter(
                     )
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Удалить") { _, _ ->
-
-                        val deleted = RefuelingRepository.delete(
-                            selectedRecord.id
-                        )
-
-                        if (deleted) {
-                            val index = records.indexOfFirst {
-                                it.id == selectedRecord.id
-                            }
-
-                            if (index != -1) {
-                                records.removeAt(index)
-                                notifyItemRemoved(index)
-                                notifyItemRangeChanged(
-                                    index,
-                                    records.size - index
-                                )
-                            }
-
-                            onRecordsChanged()
-
-                            Toast.makeText(
-                                holder.itemView.context,
-                                "Заправка удалена",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
+                        onDelete(selectedRecord)
                     }
                     .show()
             }
