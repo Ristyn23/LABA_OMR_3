@@ -12,23 +12,27 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.example.laba_omr_3.R
 import com.example.laba_omr_3.data.model.FuelStation
 import com.example.laba_omr_3.data.model.FuelType
-import com.example.laba_omr_3.data.repository.FuelStationRepository
-import com.example.laba_omr_3.data.repository.RefuelingRepository
+import com.example.laba_omr_3.data.repository.RoomRefuelingRepository
 import com.example.laba_omr_3.ui.history.HistoryActivity
 import com.example.laba_omr_3.ui.refueling.FuelDetailsActivity
 import com.example.laba_omr_3.ui.storage.StorageActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rgFuelType: RadioGroup
     private lateinit var stationsContainer: LinearLayout
     private lateinit var bottomNavigation: BottomNavigationView
+    private lateinit var repository: RoomRefuelingRepository
 
-    private val stations = FuelStationRepository.getStations()
+    private var stations = emptyList<FuelStation>()
 
     private var selectedStation: FuelStation? = null
     private var selectedFuelType = FuelType.AI92
@@ -41,33 +45,62 @@ class MainActivity : AppCompatActivity() {
             if (result.resultCode == RESULT_OK) {
                 val data = result.data
 
-                val volume = data?.getDoubleExtra("returned_volume", 0.0) ?: 0.0
-                val cost = data?.getDoubleExtra("returned_cost", 0.0) ?: 0.0
-                val stationName = data?.getStringExtra("returned_station") ?: ""
-                val fuelTypeName = data?.getStringExtra("returned_fuel_type") ?: ""
+                val volume = data?.getDoubleExtra(
+                    "returned_volume",
+                    0.0
+                ) ?: 0.0
 
-                if (volume > 0 && cost > 0) {
+                val cost = data?.getDoubleExtra(
+                    "returned_cost",
+                    0.0
+                ) ?: 0.0
+
+                val stationName = data?.getStringExtra(
+                    "returned_station"
+                ) ?: ""
+
+                val fuelTypeName = data?.getStringExtra(
+                    "returned_fuel_type"
+                ) ?: ""
+
+                if (volume > 0 && cost > 0 && stationName.isNotBlank()) {
+
                     val fuelType = when (fuelTypeName) {
                         "АИ-92" -> FuelType.AI92
                         "АИ-95" -> FuelType.AI95
                         "Дизель" -> FuelType.DIESEL
-                        else -> FuelType.AI92
+                        else -> null
                     }
 
-                    val pricePerLiter = cost / volume
+                    if (fuelType != null) {
+                        val pricePerLiter = cost / volume
 
-                    RefuelingRepository.add(
-                        stationName = stationName,
-                        fuelType = fuelType,
-                        liters = volume,
-                        pricePerLiter = pricePerLiter
-                    )
+                        lifecycleScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    repository.add(
+                                        stationName = stationName,
+                                        fuelType = fuelType,
+                                        liters = volume,
+                                        pricePerLiter = pricePerLiter
+                                    )
+                                }
 
-                    Toast.makeText(
-                        this,
-                        "Результат добавлен в историю",
-                        Toast.LENGTH_SHORT
-                    ).show()
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Результат сохранён в историю",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Ошибка сохранения: ${e.message}",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
                 }
             }
 
@@ -80,13 +113,34 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        repository = RoomRefuelingRepository(applicationContext)
+
         rgFuelType = findViewById(R.id.rgFuelType)
         stationsContainer = findViewById(R.id.stationsContainer)
         bottomNavigation = findViewById(R.id.bottomNavigation)
 
         setupFuelSelection()
         setupBottomNavigation()
-        showStations()
+        loadStations()
+    }
+
+    private fun loadStations() {
+        lifecycleScope.launch {
+            try {
+                stations = withContext(Dispatchers.IO) {
+                    repository.getStations()
+                }
+
+                showStations()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Ошибка загрузки АЗС: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
     }
 
     private fun setupFuelSelection() {
@@ -110,6 +164,7 @@ class MainActivity : AppCompatActivity() {
         bottomNavigation.setOnItemSelectedListener { item ->
 
             when (item.itemId) {
+
                 R.id.nav_stations -> {
                     selectedStation = null
                     showStations()

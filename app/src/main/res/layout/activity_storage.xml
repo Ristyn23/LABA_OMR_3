@@ -2,8 +2,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#FFFFFF">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:orientation="vertical">
 
     <ScrollView
         android:layout_width="match_parent"
@@ -57,14 +57,6 @@
                     android:textColor="#666666"
                     android:textSize="14sp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="S7"
-                    android:textColor="#7E57C2"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnXls"
@@ -102,14 +94,6 @@
                     android:textColor="#666666"
                     android:textSize="14sp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="S8"
-                    android:textColor="#7E57C2"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnPdfPrivate"
@@ -147,14 +131,6 @@
                     android:textColor="#666666"
                     android:textSize="14sp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="S9"
-                    android:textColor="#7E57C2"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
 
                 <Button
                     android:id="@+id/btnPdfShared"
@@ -176,10 +152,6 @@
         android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        android:elevation="8dp"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/bottom_nav_menu"
-        xmlns:app="http://schemas.android.com/apk/res-auto" />
+        app:menu="@menu/bottom_nav_menu" />
 
 </LinearLayout>

@@ -1,15 +1,15 @@
 
 package com.example.laba_omr_3
 
-import com.example.laba_omr_3.data.model.FuelType
-import com.example.laba_omr_3.data.repository.FuelStationRepository
+import com.example.laba_omr_3.data.database.FuelStationSeeder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FuelStationTest {
 
-    private val stations = FuelStationRepository.getStations()
+    private val stations = FuelStationSeeder.getInitialStations()
 
     @Test
     fun stationsCountTest() {
@@ -19,14 +19,22 @@ class FuelStationTest {
     @Test
     fun stationNamesNotEmptyTest() {
         stations.forEach {
-            assertTrue(it.name.isNotBlank())
+            assertFalse(it.name.isBlank())
         }
     }
 
     @Test
-    fun stationDistancesNotEmptyTest() {
+    fun stationNamesUniqueTest() {
+        assertEquals(
+            stations.size,
+            stations.map { it.name }.toSet().size
+        )
+    }
+
+    @Test
+    fun stationDistancesPositiveTest() {
         stations.forEach {
-            assertTrue(it.distance.isNotBlank())
+            assertTrue(it.distance > 0)
         }
     }
 
@@ -40,20 +48,18 @@ class FuelStationTest {
     }
 
     @Test
-    fun ai92PriceSelectionTest() {
+    fun firstStationPricesTest() {
         val station = stations.first()
-        assertEquals(58.90, station.priceFor(FuelType.AI92), 0.001)
+
+        assertEquals(58.90, station.price92, 0.001)
+        assertEquals(60.20, station.price95, 0.001)
+        assertEquals(59.50, station.priceDiesel, 0.001)
     }
 
     @Test
-    fun ai95PriceSelectionTest() {
-        val station = stations.first()
-        assertEquals(60.20, station.priceFor(FuelType.AI95), 0.001)
-    }
+    fun stationsHaveDifferentDistancesTest() {
+        val distances = stations.map { it.distance }.toSet()
 
-    @Test
-    fun dieselPriceSelectionTest() {
-        val station = stations.first()
-        assertEquals(59.50, station.priceFor(FuelType.DIESEL), 0.001)
+        assertEquals(stations.size, distances.size)
     }
 }

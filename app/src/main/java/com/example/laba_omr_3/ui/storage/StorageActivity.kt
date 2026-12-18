@@ -9,13 +9,17 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 import com.example.laba_omr_3.R
-import com.example.laba_omr_3.data.repository.RefuelingRepository
+import com.example.laba_omr_3.data.repository.RoomRefuelingRepository
 import com.example.laba_omr_3.data.storage.pdf.PdfStorageManager
 import com.example.laba_omr_3.data.storage.xls.XlsStorageManager
 import com.example.laba_omr_3.ui.history.HistoryActivity
 import com.example.laba_omr_3.ui.stations.MainActivity
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class StorageActivity : AppCompatActivity() {
 
@@ -23,6 +27,8 @@ class StorageActivity : AppCompatActivity() {
     private lateinit var btnXls: Button
     private lateinit var btnPdfPrivate: Button
     private lateinit var btnPdfShared: Button
+
+    private lateinit var repository: RoomRefuelingRepository
 
     private var selectedXlsUri: Uri? = null
     private var selectedSharedPdfUri: Uri? = null
@@ -35,7 +41,6 @@ class StorageActivity : AppCompatActivity() {
                 createXlsFile(uri)
             }
         }
-
 
     private val openXlsLauncher =
         registerForActivityResult(
@@ -56,7 +61,6 @@ class StorageActivity : AppCompatActivity() {
                 readXlsFile(uri)
             }
         }
-
 
     private val createSharedPdfLauncher =
         registerForActivityResult(
@@ -92,6 +96,8 @@ class StorageActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_storage)
 
+        repository = RoomRefuelingRepository(applicationContext)
+
         bottomNavigation = findViewById(R.id.bottomNavigation)
         btnXls = findViewById(R.id.btnXls)
         btnPdfPrivate = findViewById(R.id.btnPdfPrivate)
@@ -111,6 +117,12 @@ class StorageActivity : AppCompatActivity() {
 
         setupBottomNavigation()
     }
+
+    private suspend fun loadRecordsFromRoom() =
+        withContext(Dispatchers.IO) {
+            repository.initializeStations()
+            repository.getAll()
+        }
 
     private fun showXlsMenu() {
         val options = arrayOf(
@@ -135,63 +147,73 @@ class StorageActivity : AppCompatActivity() {
     }
 
     private fun createXlsFile(uri: Uri) {
-        try {
-            XlsStorageManager.create(
-                contentResolver,
-                uri,
-                RefuelingRepository.getAll()
-            )
+        lifecycleScope.launch {
+            try {
+                val records = loadRecordsFromRoom()
 
-            selectedXlsUri = uri
+                withContext(Dispatchers.IO) {
+                    XlsStorageManager.create(
+                        contentResolver,
+                        uri,
+                        records
+                    )
+                }
 
-            Toast.makeText(
-                this,
-                "XLS-файл успешно создан",
-                Toast.LENGTH_SHORT
-            ).show()
+                selectedXlsUri = uri
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка создания XLS: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "XLS-файл успешно создан",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка создания XLS: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     private fun readXlsFile(uri: Uri) {
-        try {
-            val records = XlsStorageManager.read(
-                contentResolver,
-                uri
-            )
+        lifecycleScope.launch {
+            try {
+                val records = withContext(Dispatchers.IO) {
+                    XlsStorageManager.read(
+                        contentResolver,
+                        uri
+                    )
+                }
 
-            Toast.makeText(
-                this,
-                "Прочитано записей: ${records.size}",
-                Toast.LENGTH_SHORT
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Прочитано записей: ${records.size}",
+                    Toast.LENGTH_SHORT
+                ).show()
 
-            val intent = Intent(
-                this,
-                XlsRecordsActivity::class.java
-            ).apply {
-                putExtra(
-                    XlsRecordsActivity.EXTRA_XLS_URI,
-                    uri.toString()
-                )
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                val intent = Intent(
+                    this@StorageActivity,
+                    XlsRecordsActivity::class.java
+                ).apply {
+                    putExtra(
+                        XlsRecordsActivity.EXTRA_XLS_URI,
+                        uri.toString()
+                    )
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                }
+
+                startActivity(intent)
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка чтения XLS: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-
-            startActivity(intent)
-
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка чтения XLS: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 
@@ -217,89 +239,110 @@ class StorageActivity : AppCompatActivity() {
     }
 
     private fun createPrivatePdf() {
-        try {
-            val file = PdfStorageManager.create(
-                this,
-                RefuelingRepository.getAll()
-            )
+        lifecycleScope.launch {
+            try {
+                val records = loadRecordsFromRoom()
 
-            Toast.makeText(
-                this,
-                "PDF создан: ${file.name}",
-                Toast.LENGTH_SHORT
-            ).show()
+                val file = withContext(Dispatchers.IO) {
+                    PdfStorageManager.create(
+                        this@StorageActivity,
+                        records
+                    )
+                }
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка создания PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "PDF создан: ${file.name}",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка создания PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     private fun updatePrivatePdf() {
-        try {
-            val file = PdfStorageManager.update(
-                this,
-                RefuelingRepository.getAll()
-            )
+        lifecycleScope.launch {
+            try {
+                val records = loadRecordsFromRoom()
 
-            Toast.makeText(
-                this,
-                "PDF обновлён: ${file.name}",
-                Toast.LENGTH_SHORT
-            ).show()
+                val file = withContext(Dispatchers.IO) {
+                    PdfStorageManager.update(
+                        this@StorageActivity,
+                        records
+                    )
+                }
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка обновления PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "PDF обновлён: ${file.name}",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка обновления PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     private fun deletePrivatePdf() {
-        try {
-            val deleted = PdfStorageManager.delete(this)
+        lifecycleScope.launch {
+            try {
+                val deleted = withContext(Dispatchers.IO) {
+                    PdfStorageManager.delete(this@StorageActivity)
+                }
 
-            val message = if (deleted) {
-                "PDF-файл удалён"
-            } else {
-                "PDF-файл не найден"
+                Toast.makeText(
+                    this@StorageActivity,
+                    if (deleted) {
+                        "PDF-файл удалён"
+                    } else {
+                        "PDF-файл не найден"
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка удаления PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
             }
-
-            Toast.makeText(
-                this,
-                message,
-                Toast.LENGTH_SHORT
-            ).show()
-
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка удаления PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 
     private fun openPrivatePdf() {
-        val file = PdfStorageManager.read(this)
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                PdfStorageManager.read(this@StorageActivity)
+            }
 
-        if (file == null) {
-            Toast.makeText(
-                this,
-                "Сначала создайте PDF-файл",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
+            if (file == null) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Сначала создайте PDF-файл",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+
+            startActivity(
+                Intent(
+                    this@StorageActivity,
+                    PdfPreviewActivity::class.java
+                )
+            )
         }
-
-        startActivity(
-            Intent(this, PdfPreviewActivity::class.java)
-        )
     }
 
     private fun showSharedPdfMenu() {
@@ -331,65 +374,75 @@ class StorageActivity : AppCompatActivity() {
     }
 
     private fun createSharedPdf(uri: Uri) {
-        try {
-            PdfStorageManager.createShared(
-                contentResolver,
-                uri,
-                RefuelingRepository.getAll()
-            )
+        lifecycleScope.launch {
+            try {
+                val records = loadRecordsFromRoom()
 
-            Toast.makeText(
-                this,
-                "PDF успешно сохранён",
-                Toast.LENGTH_SHORT
-            ).show()
+                withContext(Dispatchers.IO) {
+                    PdfStorageManager.createShared(
+                        contentResolver,
+                        uri,
+                        records
+                    )
+                }
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка создания PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "PDF успешно сохранён",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка создания PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
     private fun openSharedPdf(uri: Uri) {
-        try {
-            PdfStorageManager.readShared(
-                contentResolver,
-                uri
-            ).use { input ->
-                if (input.read() == -1) {
-                    throw IllegalStateException("PDF-файл пуст")
-                }
-            }
-
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/pdf")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-
+        lifecycleScope.launch {
             try {
-                startActivity(
-                    Intent.createChooser(
-                        intent,
-                        "Открыть PDF"
+                withContext(Dispatchers.IO) {
+                    PdfStorageManager.readShared(
+                        contentResolver,
+                        uri
+                    ).use { input ->
+                        if (input.read() == -1) {
+                            throw IllegalStateException("PDF-файл пуст")
+                        }
+                    }
+                }
+
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/pdf")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+
+                try {
+                    startActivity(
+                        Intent.createChooser(
+                            intent,
+                            "Открыть PDF"
+                        )
                     )
-                )
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@StorageActivity,
+                        "Не найдено приложение для просмотра PDF",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
             } catch (e: Exception) {
                 Toast.makeText(
-                    this,
-                    "Не найдено приложение для просмотра PDF",
+                    this@StorageActivity,
+                    "Ошибка открытия PDF: ${e.message}",
                     Toast.LENGTH_LONG
                 ).show()
             }
-
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка открытия PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
         }
     }
 
@@ -405,25 +458,31 @@ class StorageActivity : AppCompatActivity() {
             return
         }
 
-        try {
-            PdfStorageManager.updateShared(
-                contentResolver,
-                uri,
-                RefuelingRepository.getAll()
-            )
+        lifecycleScope.launch {
+            try {
+                val records = loadRecordsFromRoom()
 
-            Toast.makeText(
-                this,
-                "PDF успешно обновлён",
-                Toast.LENGTH_SHORT
-            ).show()
+                withContext(Dispatchers.IO) {
+                    PdfStorageManager.updateShared(
+                        contentResolver,
+                        uri,
+                        records
+                    )
+                }
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка обновления PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    "PDF успешно обновлён",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка обновления PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
@@ -439,32 +498,36 @@ class StorageActivity : AppCompatActivity() {
             return
         }
 
-        try {
-            val deleted = PdfStorageManager.deleteShared(
-                contentResolver,
-                uri
-            )
+        lifecycleScope.launch {
+            try {
+                val deleted = withContext(Dispatchers.IO) {
+                    PdfStorageManager.deleteShared(
+                        contentResolver,
+                        uri
+                    )
+                }
 
-            if (deleted) {
-                selectedSharedPdfUri = null
-            }
-
-            Toast.makeText(
-                this,
                 if (deleted) {
-                    "PDF-файл удалён"
-                } else {
-                    "Не удалось удалить PDF-файл"
-                },
-                Toast.LENGTH_SHORT
-            ).show()
+                    selectedSharedPdfUri = null
+                }
 
-        } catch (e: Exception) {
-            Toast.makeText(
-                this,
-                "Ошибка удаления PDF: ${e.message}",
-                Toast.LENGTH_LONG
-            ).show()
+                Toast.makeText(
+                    this@StorageActivity,
+                    if (deleted) {
+                        "PDF-файл удалён"
+                    } else {
+                        "Не удалось удалить PDF-файл"
+                    },
+                    Toast.LENGTH_SHORT
+                ).show()
+
+            } catch (e: Exception) {
+                Toast.makeText(
+                    this@StorageActivity,
+                    "Ошибка удаления PDF: ${e.message}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
